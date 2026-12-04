@@ -119,12 +119,14 @@ fun settingsTextArea(text: String, rows: Int, editable: Boolean = true): TextAre
     prefRowCount = rows
 }
 
+/** [label], when given, names the list to its left: for a section that has several. */
 fun <T> VBox.addComboBox(
     items: List<T>,
     selectedItem: T?,
     toStringFn: (T) -> String,
     onSelected: (T) -> Unit = {},
     short: Boolean = false,
+    label: String? = null,
 ): ComboBox<T> {
     val comboBox = ComboBox(FXCollections.observableArrayList(items)).apply {
         styleClass.add(fieldStyle(short))
@@ -147,9 +149,15 @@ fun <T> VBox.addComboBox(
         }
         visibleRowCount = 50
     }
-    children.add(comboBox)
+    children.add(
+        if (label == null) comboBox
+        else HBox(12.0, Label(label).apply { minWidth = COMBO_LABEL_WIDTH; prefWidth = COMBO_LABEL_WIDTH }, comboBox)
+            .apply { alignment = Pos.CENTER_LEFT },
+    )
     return comboBox
 }
+
+private const val COMBO_LABEL_WIDTH = 180.0
 
 fun VBox.addCheckBox(
     text: String,

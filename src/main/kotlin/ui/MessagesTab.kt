@@ -27,6 +27,7 @@ import javafx.scene.layout.Priority
 import javafx.scene.layout.VBox
 import javafx.scene.paint.Color
 import kotlinx.coroutines.Job
+import javafx.beans.InvalidationListener
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.lastOrNull
@@ -238,9 +239,19 @@ class MessagesTab(
         maxWidth = Double.MAX_VALUE
     }
 
+    private val rowsFlow = MutableStateFlow<List<DialogItem>>(emptyList())
+
+    /** The dialog's rows as shown, oldest first: a hidden row (a silent phrase) is left out. */
+    val rows: StateFlow<List<DialogItem>> = rowsFlow
+
     private val messageBox = VBox(4.0).apply {
         padding = Insets(4.0)
         background = Background(BackgroundFill(Color.web(FIELD_BACKGROUND_COLOUR), null, null))
+        children.addListener(InvalidationListener { publishRows() })
+    }
+
+    private fun publishRows() {
+        rowsFlow.value = messageBox.children.filter { it.isManaged }.mapNotNull { it.userData as? DialogItem }
     }
 
     init {
@@ -502,6 +513,7 @@ class MessagesTab(
             isVisible = false
             isManaged = false
         }
+        publishRows()
     }
 
     /** A phrase whose text (or recording, [audio]) is ready: it joins the conversation and the translation queue. */
@@ -1421,6 +1433,7 @@ class MessagesTab(
             isManaged = isVisible
         }
         return VBox(5.0, titleLabel, descLabel).apply {
+            userData = item
             padding = Insets(10.0)
             background = sharedEntryBackground
             border = sharedEntryBorder

@@ -24,26 +24,40 @@ import javax.imageio.ImageIO
 class AppTray private constructor(
     private val onToggleWindow: () -> Unit,
     private val onToggleDialog: () -> Unit,
+    private val onToggleClickThrough: () -> Unit,
     private val onExit: () -> Unit,
 ) {
 
     /** What the icon shows. */
-    data class State(val windowShown: Boolean, val listening: Boolean, val unseenAnswer: Boolean)
+    data class State(
+        val windowShown: Boolean,
+        val listening: Boolean,
+        val unseenAnswer: Boolean,
+        /** Clicks pass through the window and the panel: the menu is the way back that needs no hotkey. */
+        val clickThrough: Boolean = false,
+    )
 
     companion object {
         private const val TOOLTIP = "Dialog AI Translator"
+        private const val CLICKS_PASS = "Let clicks pass through the window"
+        private const val CLICKS_STOP = "Stop clicks passing through the window"
         private val SIZES = listOf(16, 20, 24, 32, 40, 48, 64)
         private val LISTENING = Color(0x22, 0xC5, 0x5E)
         private val NEW_ANSWER = Color(0xF5, 0x9E, 0x0B)
         private val log = LoggerFactory.getLogger("AppTray")
 
         /** Null where the system has no notification area (or AWT runs headless). */
-        fun create(onToggleWindow: () -> Unit, onToggleDialog: () -> Unit, onExit: () -> Unit): AppTray? {
+        fun create(
+            onToggleWindow: () -> Unit,
+            onToggleDialog: () -> Unit,
+            onToggleClickThrough: () -> Unit,
+            onExit: () -> Unit,
+        ): AppTray? {
             if (!SystemTray.isSupported()) {
                 log.warn("No notification area on this system: the window cannot hide to it")
                 return null
             }
-            return AppTray(onToggleWindow, onToggleDialog, onExit).takeIf { it.install() }
+            return AppTray(onToggleWindow, onToggleDialog, onToggleClickThrough, onExit).takeIf { it.install() }
         }
 
         /** The app icon drawn at [size] pixels, with the state's dots on it. */
@@ -75,11 +89,13 @@ class AppTray private constructor(
 
     private val windowItem = MenuItem("Hide window").apply { addActionListener { onToggleWindow() } }
     private val dialogItem = MenuItem("Start dialog").apply { addActionListener { onToggleDialog() } }
+    private val clickThroughItem = MenuItem(CLICKS_PASS).apply { addActionListener { onToggleClickThrough() } }
     private val icon = TrayIcon(iconFor(State(windowShown = true, listening = false, unseenAnswer = false)), TOOLTIP).apply {
         isImageAutoSize = true
         popupMenu = PopupMenu().apply {
             add(windowItem)
             add(dialogItem)
+            add(clickThroughItem)
             addSeparator()
             add(MenuItem("Exit").apply { addActionListener { onExit() } })
         }
@@ -116,7 +132,9 @@ class AppTray private constructor(
             icon.image = iconFor(state)
             windowItem.label = if (state.windowShown) "Hide window" else "Show window"
             dialogItem.label = if (state.listening) "Stop dialog" else "Start dialog"
-            icon.toolTip = TOOLTIP + if (state.listening) " — listening" else ""
+            clickThroughItem.label = if (state.clickThrough) CLICKS_STOP else CLICKS_PASS
+            icon.toolTip = TOOLTIP + (if (state.listening) " — listening" else "") +
+                if (state.clickThrough) " — clicks pass through" else ""
         }
     }
 

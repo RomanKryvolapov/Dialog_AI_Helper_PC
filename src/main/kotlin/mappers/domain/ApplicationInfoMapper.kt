@@ -21,7 +21,9 @@ import models.domain.SummarySettingsNullable
 import models.domain.WhisperModelConfig
 import models.domain.WhisperModelConfigNullable
 import models.domain.FloatingPanelMode
+import models.domain.PanelContent
 import models.domain.HotkeyAction
+import utils.Hotkey
 import models.domain.WindowSettings
 import models.domain.WindowSettingsNullable
 import models.domain.onRecognizer
@@ -84,13 +86,34 @@ class ApplicationInfoMapper : BaseReverseMapper<ApplicationInfo, ApplicationInfo
                         minimizeToTray = window?.minimizeToTray ?: default.minimizeToTray,
                         closeToTray = window?.closeToTray ?: default.closeToTray,
                         hideFromTaskbar = window?.hideFromTaskbar ?: default.hideFromTaskbar,
-                        hotkeys = default.hotkeys + HotkeyAction.entries.mapNotNull { action ->
+                        hotkeys = HotkeyAction.entries.mapNotNull { action ->
                             window?.hotkeys?.get(action.name)?.let { action to it }
+                        }.toMap().let { saved ->
+                            // A default the user already gave to another action (one added since they chose it) is
+                            // left empty, rather than both actions claiming one combination.
+                            default.hotkeys.mapValues { (action, keys) ->
+                                saved[action] ?: keys.takeUnless { k -> saved.values.any { Hotkey.parse(it)?.text == Hotkey.parse(k)?.text } }.orEmpty()
+                            }
                         },
                         floatingPanel = FloatingPanelMode.entries.firstOrNull { it.name == window?.floatingPanel }
                             ?: default.floatingPanel,
                         panelOpacityPercent = window?.panelOpacityPercent
-                            ?.takeIf { it in WindowSettings.PANEL_OPACITY_PERCENTS } ?: default.panelOpacityPercent,
+                            ?.takeIf { it in WindowSettings.OPACITY_PERCENTS } ?: default.panelOpacityPercent,
+                        panelContent = PanelContent.entries.firstOrNull { it.name == window?.panelContent }
+                            ?: default.panelContent,
+                        panelPhrases = window?.panelPhrases
+                            ?.takeIf { it in WindowSettings.PANEL_PHRASE_COUNTS } ?: default.panelPhrases,
+                        panelTextSize = window?.panelTextSize
+                            ?.takeIf { it in WindowSettings.PANEL_TEXT_SIZES } ?: default.panelTextSize,
+                        panelWidth = window?.panelWidth?.takeIf { it in WindowSettings.PANEL_WIDTHS } ?: default.panelWidth,
+                        panelBlur = window?.panelBlur ?: default.panelBlur,
+                        // Both edges or neither: half a position is no position.
+                        panelX = window?.panelX?.takeIf { window.panelBottom != null },
+                        panelBottom = window?.panelBottom?.takeIf { window.panelX != null },
+                        alwaysOnTop = window?.alwaysOnTop ?: default.alwaysOnTop,
+                        windowOpacityPercent = window?.windowOpacityPercent
+                            ?.takeIf { it in WindowSettings.OPACITY_PERCENTS } ?: default.windowOpacityPercent,
+                        opaqueWhileActive = window?.opaqueWhileActive ?: default.opaqueWhileActive,
                         newAnswerSignal = window?.newAnswerSignal ?: default.newAnswerSignal,
                     )
                 },
@@ -147,6 +170,16 @@ class ApplicationInfoMapper : BaseReverseMapper<ApplicationInfo, ApplicationInfo
                     hotkeys = window.hotkeys.mapKeys { it.key.name },
                     floatingPanel = window.floatingPanel.name,
                     panelOpacityPercent = window.panelOpacityPercent,
+                    panelContent = window.panelContent.name,
+                    panelPhrases = window.panelPhrases,
+                    panelTextSize = window.panelTextSize,
+                    panelWidth = window.panelWidth,
+                    panelBlur = window.panelBlur,
+                    panelX = window.panelX,
+                    panelBottom = window.panelBottom,
+                    alwaysOnTop = window.alwaysOnTop,
+                    windowOpacityPercent = window.windowOpacityPercent,
+                    opaqueWhileActive = window.opaqueWhileActive,
                     newAnswerSignal = window.newAnswerSignal,
                 ),
             )

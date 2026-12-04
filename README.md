@@ -163,10 +163,11 @@ Right of the tabs, the same shape and a little narrower, are **Start dialog**, *
 
 **Settings → System** gathers what the window does outside itself (Windows):
 
+* **Window** — the window can stay above other programs, a video call's included, and be see-through (30–100%), so the call shows behind it. By default it is fully opaque while you work in it and turns see-through once you click into another program.
 * **Notification area** — the app has an icon next to the clock; a click hides or shows the window, and its menu starts or stops the dialog and quits. Minimising and closing can each hide the window to that icon instead; then only **Exit** in its menu quits. A green dot on the icon means a dialog is listened to, an orange one an answer that came while the window was hidden.
 * **Taskbar** — the window can stay off the taskbar and Alt+Tab even while it is shown; minimising then hides it.
-* **Hotkeys** — key combinations that work from any program: hide and show the window, start and stop the dialog, answer now, clear answers, hide and show the floating panel, copy the latest answer. Each can be changed (click the field and press the combination; Backspace clears it) or left empty; a combination another program already holds is marked.
-* **Floating panel** — a small window on top of the others with the latest question and its answer, off, shown while the main window is hidden, or always, at the chosen opacity; drag it anywhere, click it to bring the main window back.
+* **Hotkeys** — key combinations that work from any program: hide and show the window, start and stop the dialog, answer now, clear answers, hide and show the floating panel, copy the latest answer, keep the window on top or not, and let clicks pass through the window and the panel or not. With clicks passing through, the window and the panel are only a picture over the call: clicks reach the program under them, until the same hotkey, or the item in the notification-area icon's menu, turns it back. It is never on when the app starts. Each can be changed (click the field and press the combination; Backspace clears it) or left empty; a combination another program already holds is marked.
+* **Floating panel** — a small window on top of the others with the latest question and its answer, the newest phrases of the dialog with their translation (1 to 8 of them), or both; off, shown while the main window is hidden, or always. Its text size, width and opacity are chosen here, and it can blur what is behind it so its text stays readable over a moving picture. Drag it anywhere and it stays there, also after a restart (**Back to the corner** returns it); click it to bring the main window back.
 
 ## Setting up on a new machine
 

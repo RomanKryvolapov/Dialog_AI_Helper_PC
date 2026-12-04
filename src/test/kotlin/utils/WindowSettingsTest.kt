@@ -5,6 +5,7 @@ import mappers.domain.ApplicationInfoMapper
 import models.domain.ApplicationInfoNullable
 import models.domain.FloatingPanelMode
 import models.domain.HotkeyAction
+import models.domain.PanelContent
 import ui.SettingsTab
 import models.domain.WindowSettings
 import models.domain.WindowSettingsNullable
@@ -79,6 +80,16 @@ class WindowSettingsTest {
                 hotkeys = WindowSettings().hotkeys + mapOf(HotkeyAction.WINDOW to "", HotkeyAction.CLEAR_ANSWERS to "Ctrl+Alt+X"),
                 floatingPanel = FloatingPanelMode.WHEN_HIDDEN,
                 panelOpacityPercent = 60,
+                alwaysOnTop = true,
+                windowOpacityPercent = 70,
+                opaqueWhileActive = false,
+                panelContent = PanelContent.BOTH,
+                panelPhrases = 5,
+                panelTextSize = 20,
+                panelWidth = 640,
+                panelBlur = true,
+                panelX = -1200.5,
+                panelBottom = 840.0,
             ),
         )
         val stored = overlay.dropFallbackValues(mapper.map(changed)).window
@@ -88,6 +99,16 @@ class WindowSettingsTest {
                 hotkeys = mapOf("WINDOW" to "", "CLEAR_ANSWERS" to "Ctrl+Alt+X"),
                 floatingPanel = "WHEN_HIDDEN",
                 panelOpacityPercent = 60,
+                alwaysOnTop = true,
+                windowOpacityPercent = 70,
+                opaqueWhileActive = false,
+                panelContent = "BOTH",
+                panelPhrases = 5,
+                panelTextSize = 20,
+                panelWidth = 640,
+                panelBlur = true,
+                panelX = -1200.5,
+                panelBottom = 840.0,
             ),
             stored,
         )
@@ -95,10 +116,41 @@ class WindowSettingsTest {
         assertEquals(changed.window, mapper.reverse(ApplicationInfoNullable(window = stored)).window)
         val odd = mapper.reverse(
             ApplicationInfoNullable(
-                window = WindowSettingsNullable(floatingPanel = "SOMETIMES", panelOpacityPercent = 5, hotkeys = mapOf("GONE" to "Ctrl+G")),
+                window = WindowSettingsNullable(
+                    floatingPanel = "SOMETIMES",
+                    panelOpacityPercent = 5,
+                    windowOpacityPercent = 25,
+                    hotkeys = mapOf("GONE" to "Ctrl+G"),
+                    panelContent = "EVERYTHING",
+                    panelPhrases = 0,
+                    panelTextSize = 100,
+                    panelWidth = 333,
+                    // Half a position is no position.
+                    panelX = 10.0,
+                ),
             ),
         )
         assertEquals(WindowSettings(), odd.window)
+    }
+
+    @Test
+    fun `a default hotkey the user already gave to another action is left empty`() {
+        val loaded = mapper.reverse(
+            ApplicationInfoNullable(window = WindowSettingsNullable(hotkeys = mapOf("WINDOW" to "alt+ctrl+k"))),
+        ).window.hotkeys
+        assertEquals("alt+ctrl+k", loaded[HotkeyAction.WINDOW])
+        assertEquals("", loaded[HotkeyAction.CLICK_THROUGH])
+        assertEquals(HotkeyAction.KEEP_ON_TOP.defaultKeys, loaded[HotkeyAction.KEEP_ON_TOP])
+        assertNull(SettingsTab.hotkeysProblem(loaded))
+    }
+
+    @Test
+    fun `the window is see-through only while another program is active, unless it is always`() {
+        val window = WindowSettings(windowOpacityPercent = 60)
+        assertEquals(1.0, window.windowOpacity(appActive = true))
+        assertEquals(0.6, window.windowOpacity(appActive = false))
+        assertEquals(0.6, window.copy(opaqueWhileActive = false).windowOpacity(appActive = true))
+        assertEquals(1.0, WindowSettings().windowOpacity(appActive = false), "opaque until the user picks otherwise")
     }
 
     @Test

@@ -37,6 +37,9 @@ import mainThreadScope
 import models.domain.ApplicationInfo
 import models.domain.FloatingPanelMode
 import models.domain.HotkeyAction
+import models.domain.PanelContent
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import javafx.scene.control.Label
 import models.domain.WindowSettings
 import utils.Hotkey
@@ -60,7 +63,7 @@ class SettingsTab(
     private val consoleTab: ConsoleTab,
     private val methodChainSelector: MethodChainSelector,
     private val windowPresence: WindowPresence,
-    preferencesRepository: PreferencesRepository,
+    private val preferencesRepository: PreferencesRepository,
 ) : BaseTab(
     preferencesRepository = preferencesRepository,
 ) {
@@ -226,6 +229,34 @@ class SettingsTab(
             saveAppInfo(getAppInfo().let { it.copy(window = change(it.window)) })
 
         addSection(
+            title = "Window",
+            note = "Keep the window above a video call to read the dialog and the answers while you see the other " +
+                "person. A see-through window shows the call behind it; while you work in the window it can stay " +
+                "fully opaque, and turn see-through once you click into the call (so a new value shows only then). " +
+                "The hotkey for clicks through the window makes it a picture over the call: clicks reach the call, " +
+                "the window ignores them, until the same hotkey or the icon's menu turns it back.",
+        ) {
+            // The hotkey changes it too, and the box follows: a value that is already stored is not saved again.
+            val onTop = addCheckBox("Keep above other windows", window.alwaysOnTop) { on ->
+                if (getAppInfo().window.alwaysOnTop != on) save { it.copy(alwaysOnTop = on) }
+            }
+            mainThreadScope.launch {
+                preferencesRepository.appInfoFlow.map { it.window.alwaysOnTop }.distinctUntilChanged().collect { onTop.isSelected = it }
+            }
+            addComboBox(
+                items = WindowSettings.OPACITY_PERCENTS,
+                selectedItem = window.windowOpacityPercent,
+                toStringFn = { "$it% opaque" },
+                onSelected = { percent -> save { it.copy(windowOpacityPercent = percent) } },
+                short = true,
+                label = "Opacity",
+            )
+            addCheckBox("Fully opaque while the app is active", window.opaqueWhileActive) { on ->
+                save { it.copy(opaqueWhileActive = on) }
+            }
+        }
+
+        addSection(
             title = "Notification area",
             note = "The app keeps an icon next to the clock. A click on it hides or shows the window; its menu also " +
                 "starts and stops the dialog and quits. A green dot on it means a dialog is being listened to.",
@@ -293,22 +324,61 @@ class SettingsTab(
 
         addSection(
             title = "Floating panel",
-            note = "A small window above all others with the newest question and its answer. Drag it anywhere; a " +
-                "click on it opens the main window.",
+            note = "A small window above all others with the newest question and its answer, the newest phrases of " +
+                "the dialog with their translation, or both. Drag it anywhere, it stays there; a click on it opens " +
+                "the main window. With the blur, what is behind it shows through blurred, so its text stays " +
+                "readable over a video.",
         ) {
             addComboBox(
                 items = FloatingPanelMode.entries,
                 selectedItem = window.floatingPanel,
                 toStringFn = { it.title },
                 onSelected = { mode -> save { it.copy(floatingPanel = mode) } },
+                short = true,
+                label = "Shown",
             )
             addComboBox(
-                items = WindowSettings.PANEL_OPACITY_PERCENTS,
+                items = PanelContent.entries,
+                selectedItem = window.panelContent,
+                toStringFn = { it.title },
+                onSelected = { content -> save { it.copy(panelContent = content) } },
+                short = true,
+                label = "Content",
+            )
+            addComboBox(
+                items = WindowSettings.PANEL_PHRASE_COUNTS,
+                selectedItem = window.panelPhrases,
+                toStringFn = { "$it" },
+                onSelected = { count -> save { it.copy(panelPhrases = count) } },
+                short = true,
+                label = "Phrases of the dialog",
+            )
+            addComboBox(
+                items = WindowSettings.PANEL_TEXT_SIZES,
+                selectedItem = window.panelTextSize,
+                toStringFn = { "$it pt" },
+                onSelected = { size -> save { it.copy(panelTextSize = size) } },
+                short = true,
+                label = "Text size",
+            )
+            addComboBox(
+                items = WindowSettings.PANEL_WIDTHS,
+                selectedItem = window.panelWidth,
+                toStringFn = { "$it px" },
+                onSelected = { width -> save { it.copy(panelWidth = width) } },
+                short = true,
+                label = "Width",
+            )
+            addComboBox(
+                items = WindowSettings.OPACITY_PERCENTS,
                 selectedItem = window.panelOpacityPercent,
                 toStringFn = { "$it% opaque" },
                 onSelected = { percent -> save { it.copy(panelOpacityPercent = percent) } },
                 short = true,
+                label = "Opacity",
             )
+            addCheckBox("Blur what is behind it", window.panelBlur) { on -> save { it.copy(panelBlur = on) } }
+            addButtons(actionButton("Back to the corner") { save { it.copy(panelX = null, panelBottom = null) } })
         }
 
         addSection(
