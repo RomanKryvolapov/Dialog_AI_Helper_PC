@@ -53,10 +53,34 @@ class QuestionsAssistantTest {
         override fun clear() {}
     }
 
+    /** The dialog files, as the entries written to the context one. */
+    private class DialogLog : DialogLogger {
+        val context = CopyOnWriteArrayList<String>()
+        override fun startSession() {}
+        override fun logQuestion(text: String) {}
+        override fun logAnswer(text: String) {}
+        override fun logContext(text: String) { context += text }
+    }
+
+    private val NoDialogLog = DialogLog()
+
+    @Test
+    fun `a finished answer is written to the dialog's context file, one that never came is not`() {
+        val cloud = ScriptedCloud(
+            flowOf("<status>answer</status>\n<question>What is a mutex?</question>\n<answer>A lock one thread holds at a time.</answer>"),
+            flowOf("<status>none</status>"),
+        )
+        val log = DialogLog()
+        val assistant = QuestionsAssistant(cloud, Prefs(), RateLimiters(), LastRequests(), Rows(), log)
+        hear(assistant, cloud, "What is a mutex?", 1)
+        hear(assistant, cloud, "Nice weather today.", 2)
+        assertEquals(listOf("Question: What is a mutex?\nAnswer: A lock one thread holds at a time."), log.context.toList())
+    }
+
     @Test
     fun `a request that times out does not stop the next phrases from being checked`() {
         val cloud = StallingCloud()
-        val assistant = QuestionsAssistant(cloud, Prefs(), RateLimiters(), LastRequests(), NoScreen)
+        val assistant = QuestionsAssistant(cloud, Prefs(), RateLimiters(), LastRequests(), NoScreen, NoDialogLog)
         repeat(3) { i ->
             assistant.phraseHeard(ConversationTurn("phrase number $i of the call"), "")
             val deadline = System.currentTimeMillis() + 5_000
@@ -107,7 +131,7 @@ class QuestionsAssistantTest {
             flowOf("<status>answer</status>\n<question>What is a deadlock?</question>\n<answer>Two threads wait for each other forever.</answer>"),
         )
         val screen = Rows()
-        val assistant = QuestionsAssistant(cloud, Prefs(), RateLimiters(), LastRequests(), screen)
+        val assistant = QuestionsAssistant(cloud, Prefs(), RateLimiters(), LastRequests(), screen, NoDialogLog)
         assistant.phraseHeard(ConversationTurn("What is a thread?"), "")
         val deadline = System.currentTimeMillis() + 5_000
         while (cloud.messages.size < 1 && System.currentTimeMillis() < deadline) Thread.sleep(20)
@@ -125,7 +149,7 @@ class QuestionsAssistantTest {
             flowOf("<status>update</status>\n<question>How does garbage collection work in Java, and what is a stop-the-world pause?</question>\n<answer>It frees objects nothing refers to; a stop-the-world pause halts the application threads meanwhile.</answer>"),
         )
         val screen = Rows()
-        val assistant = QuestionsAssistant(cloud, Prefs(), RateLimiters(), LastRequests(), screen)
+        val assistant = QuestionsAssistant(cloud, Prefs(), RateLimiters(), LastRequests(), screen, NoDialogLog)
         hear(assistant, cloud, "How does garbage collection work in java", 1)
         hear(assistant, cloud, "and what is a stop the world pause", 2)
         assertTrue("<qa replaceable=\"yes\">" in cloud.messages[1], "the answer given a moment ago is offered for replacing")
@@ -149,14 +173,14 @@ class QuestionsAssistantTest {
             },
         )
         val screen = Rows()
-        val assistant = QuestionsAssistant(cloud, Prefs(), RateLimiters(), LastRequests(), screen)
+        val assistant = QuestionsAssistant(cloud, Prefs(), RateLimiters(), LastRequests(), screen, NoDialogLog)
         hear(assistant, cloud, "What is a race condition", 1)
         hear(assistant, cloud, "and how do you prevent it", 2)
         assertEquals(listOf("What is a race condition?" to "Two threads change shared state at once."), screen.rows.toList())
 
         val fresh = ScriptedCloud(flowOf("<status>update</status>\n<question>What is a deadlock?</question>\n<answer>Two threads wait for each other forever.</answer>"))
         val other = Rows()
-        hear(QuestionsAssistant(fresh, Prefs(), RateLimiters(), LastRequests(), other), fresh, "What is a deadlock", 1)
+        hear(QuestionsAssistant(fresh, Prefs(), RateLimiters(), LastRequests(), other, NoDialogLog), fresh, "What is a deadlock", 1)
         assertEquals(listOf("What is a deadlock?" to "Two threads wait for each other forever."), other.rows.toList())
     }
 
@@ -167,7 +191,7 @@ class QuestionsAssistantTest {
             flowOf("<status>update</status>\n<question>What is a race condition, and how would you prevent it?</question>\n<answer>With locks or atomic variables.</answer>"),
         )
         val screen = Rows()
-        val assistant = QuestionsAssistant(cloud, Prefs(), RateLimiters(), LastRequests(), screen)
+        val assistant = QuestionsAssistant(cloud, Prefs(), RateLimiters(), LastRequests(), screen, NoDialogLog)
         hear(assistant, cloud, "What is a race condition", 1)
         Thread.sleep(6_500) // the user answers; only the other side is heard
         hear(assistant, cloud, "and how would you prevent it", 2)

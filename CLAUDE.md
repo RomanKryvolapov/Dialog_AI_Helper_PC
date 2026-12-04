@@ -128,7 +128,7 @@ python whisper_streaming_util.py <model_dir> <language> <step_ms> <min_chars> <m
 
 - `build/`, `.gradle/`, `.kotlin/`, `.idea/`, `.venv/`, `cache/`
 - `models/` (downloaded Whisper / sherpa-onnx models — very large)
-- `dialogs/` (saved dialog logs), `app.log` (runtime log)
+- `dialogs/` (saved dialog logs), `logs/` (runtime log, one file a day; the tracked `app.log` is an empty leftover)
 - `libs/` holds **vendored** sherpa-onnx jars — real build deps (referenced by `build.gradle`), not generated; don't delete.
 
 ## Working rules
@@ -182,3 +182,8 @@ python whisper_streaming_util.py <model_dir> <language> <step_ms> <min_chars> <m
 - **Questions silence check** (`QuestionsAssistant.scheduleSilenceCheck`): the 3 s after a "wait" reply are counted from the newest phrase, as `<silence>` tells the model, not from the reply.
 - **Context screen** (the Questions tab, `ui/QuestionsTab`): fenced code is highlighted by `utils/CodeHighlighter` (keywords, strings, comments, numbers, calls; Python, Kotlin, Java, JS/TS, Go, C#, SQL, shell) on a near-black box, and a click on it copies the code; `inline` terms are Consolas bold; the question sits on a darker strip, larger and lighter than on Messages. The top bar shows Clear dialog only on Messages, Clear answers and Answer now only on Context (`MessagesTab.showButtonsFor`); the Questions switch is labelled "Context".
 - **Window on the desktop** (Settings → System, `WindowSettings` in `ApplicationInfo.window`, no `.env` keys; `ui/WindowPresence` owns it): tray icon (`ui/AppTray`, AWT, green dot = listening, orange = answer while hidden), minimise / close to tray (`Platform.setImplicitExit(false)`; quitting goes through `WindowPresence.exit`), off the taskbar and Alt+Tab (`utils/WindowsDesktop`: a hidden owner window via JNA — a tool window would lose the minimise and maximise buttons), configurable global hotkeys (`utils/GlobalHotkeys`, `RegisterHotKey` on a thread of its own; `Hotkey.parse`, conflicts shown per row), the floating panel (`ui/FloatingPanel`, `QuestionsTab.latest`). App icon in `resources/icons/`. Covered by `WindowSettingsTest`. Verified live: the window, panel and dialog hotkeys; the tray menu, taskbar hiding and close/minimise to tray not yet exercised.
+
+## Changes of 2026-12-01
+
+- **Context answers saved** (`DialogLogger.logContext`): a settled Context answer (`QuestionsAssistant`, after `remember`) and a finished fuller answer (`AnswerExpander.expand`) go to `dialogs/<start>_context.md`, made on the first entry.
+- **Log file** (`logback.xml`): INFO and above also go to `logs/app-<date>.<n>.log` (git-ignored; 20 MB a file, 14 days, 200 MB in all; the summary text only at DEBUG); tests log to the console only (`src/test/resources/logback-test.xml`). `MessagesTab.runTranslation` logs per phrase the wait before sending, the time to the first words and to the end, and the prompt size; `QuestionsAssistant` logs each reply's status and time. Why: a translation delay reported after the call of 2026-11-30 (Whisper streaming + GPT-6.1 Terra: 6-12 s in its first minutes, isolated phrases included, then 2-4 s) could not be traced, since only the console had the log.

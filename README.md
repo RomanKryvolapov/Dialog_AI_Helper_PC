@@ -179,6 +179,8 @@ If you need to translate dialogue from a conference, route the conference audio 
 ## Additional information
 
 * Tested only on Windows.
+* Each dialog is saved in the `dialogs` folder, under the time it started: the phrases heard (`_question.md`), their translations (`_answer.md`) and, once the Context screen has answered something, its questions with their answers and the fuller answers written there (`_context.md`), each entry with the time it was written.
+* The app's log goes to the `logs` folder, one file a day (a new one past 20 MB), kept two weeks. Each translation's line says how long the phrase waited to be sent and how long the model took, so a slow call can be looked into afterwards. It may hold bits of what was said (a question already answered, a phrase Whisper dropped as noise); delete it with the dialog files if a call was confidential.
 * PyTorch 2.11 (CUDA 12.8) + CTranslate2 4.8.0 is the tested GPU combination for the Python side; `python/requirements.txt` says why those two are held back.
 
 ## Future features

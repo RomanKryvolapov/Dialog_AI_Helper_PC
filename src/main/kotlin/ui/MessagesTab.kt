@@ -815,7 +815,9 @@ class MessagesTab(
                 if (summary == null) {
                     log.warn("Conversation summary timed out or came back empty, the phrases wait for the next try")
                 } else {
-                    log.info("Conversation summary updated by {}, {} phrases folded in:\n{}", model.id, fold.turns.size, summary)
+                    // The summary's text only at DEBUG: what was said stays out of the log file.
+                    log.info("Conversation summary updated by {}, {} phrases folded in, {} chars", model.id, fold.turns.size, summary.length)
+                    log.debug("Conversation summary:\n{}", summary)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -990,10 +992,13 @@ class MessagesTab(
         val sent = LastRequests.Sent(method.model.title, prompt)
         if (method.voice) lastRequests.voiceSent(sent) else lastRequests.textSent(sent)
         var finalText = ""
+        val sentAt = System.currentTimeMillis()
+        var firstAt = 0L
         try {
             streamFor(method, appInfo, prompt, task.audio)
                 .timeout(STALL_TIMEOUT_MILLIS.milliseconds)
                 .collect { cumulative ->
+                    if (firstAt == 0L) firstAt = System.currentTimeMillis()
                     finalText = cumulative
                     if (epoch == translationEpoch && appInfo.useStreamingResponse) {
                         updateMessageAt(index = task.index, newItem = shownWhileStreaming(task, method, cumulative))
@@ -1009,6 +1014,13 @@ class MessagesTab(
             onMethodFailed(task, method, limiter, classifyFailure(e))
             return
         }
+        // Where a slow translation's time went: waiting to be sent, or the model (its first words, then the rest).
+        log.info(
+            "Phrase {} by {}, attempt {}: sent {} ms after it was first queued, first words {} ms later, done {} ms after sending; prompt {} chars",
+            task.index, method.model.title, task.attempts + 1, sentAt - task.bornAtMillis,
+            if (firstAt == 0L) -1 else firstAt - sentAt, System.currentTimeMillis() - sentAt,
+            prompt.system.length + prompt.user.length,
+        )
         if (epoch != translationEpoch) return
         if (method.voice) finishVoiceAnswer(task, method, limiter, appInfo, finalText)
         else finishTextAnswer(task, method, limiter, appInfo, finalText)

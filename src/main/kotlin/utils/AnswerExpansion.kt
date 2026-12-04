@@ -136,6 +136,7 @@ class AnswerExpander(
     private val preferences: PreferencesRepository,
     private val rateLimiters: RateLimiters,
     private val lastRequests: LastRequests,
+    private val dialogLogger: DialogLogger,
 ) {
 
     private companion object {
@@ -157,7 +158,12 @@ class AnswerExpander(
     fun expand(question: String, answer: String, followUp: String): Flow<String> = flow {
         val settings = preferences.getAppInfo().questions
         val prompt = AnswerExpansionPrompts.expansionRequest(settings, lastRequests.summary.value, question, answer, followUp)
-        send(settings.expansionModelId, prompt, EXPANSION_TOKENS) { lastRequests.expansionSent(it) }.collect { emit(it) }
+        var text = ""
+        send(settings.expansionModelId, prompt, EXPANSION_TOKENS) { lastRequests.expansionSent(it) }.collect {
+            text = it
+            emit(it)
+        }
+        if (text.isNotBlank()) dialogLogger.logContext("Fuller answer, on \"$followUp\", to the question: $question\n$text")
     }
 
     private suspend fun send(modelId: String, prompt: ModelPrompt, replyTokens: Int, record: (LastRequests.Sent) -> Unit): Flow<String> {

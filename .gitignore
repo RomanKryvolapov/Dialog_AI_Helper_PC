@@ -46,6 +46,7 @@ bin/
 
 /models/
 /dialogs/
+/logs/
 
 ### Local environment settings (API tokens) ###
 .env

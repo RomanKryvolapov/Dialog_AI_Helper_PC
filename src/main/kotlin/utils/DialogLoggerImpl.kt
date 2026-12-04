@@ -23,6 +23,10 @@ class DialogLoggerImpl : DialogLogger {
     @Volatile
     private var answersFile: File? = null
 
+    /** The session's file name start: the context file is made only once there is something to write in it. */
+    @Volatile
+    private var prefix: String? = null
+
     override fun startSession() {
         synchronized(fileLock) {
             val dir = File(DIALOGS_DIR).apply { mkdirs() }
@@ -38,6 +42,7 @@ class DialogLoggerImpl : DialogLogger {
             }
             questionsFile = q
             answersFile = a
+            this.prefix = prefix
             log.debug("Dialog session started: $prefix")
         }
     }
@@ -48,6 +53,12 @@ class DialogLoggerImpl : DialogLogger {
 
     override fun logAnswer(text: String) {
         append(ensureFile { answersFile }, text)
+    }
+
+    override fun logContext(text: String) {
+        // Under the lock: two answers finishing together before any dialog must not start two sessions.
+        val start = synchronized(fileLock) { prefix ?: run { startSession(); prefix } } ?: return
+        append(File(File(DIALOGS_DIR), "${start}_context.md"), text)
     }
 
     private fun ensureFile(accessor: () -> File?): File? {

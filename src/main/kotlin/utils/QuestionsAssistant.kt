@@ -45,6 +45,7 @@ class QuestionsAssistant(
     private val rateLimiters: RateLimiters,
     private val lastRequests: LastRequests,
     private val display: QuestionsDisplay,
+    private val dialogLogger: DialogLogger,
 ) {
 
     private companion object {
@@ -243,6 +244,7 @@ class QuestionsAssistant(
             delay(wait)
         }
         lastRequests.questionsSent(LastRequests.Sent(model.title, prompt))
+        val sentAt = System.currentTimeMillis()
 
         var row: Int? = null
         var shown: String? = null
@@ -289,7 +291,10 @@ class QuestionsAssistant(
             throw e
         }
         val reply = QuestionPrompts.parse(last)
-        log.debug("Questions reply: {}", reply.status)
+        log.info(
+            "Questions reply from {}: {} in {} ms; prompt {} chars",
+            model.title, reply.status, System.currentTimeMillis() - sentAt, prompt.system.length + prompt.user.length,
+        )
         val question = shown
         val answer = reply.answer.orEmpty()
         val current = row
@@ -298,6 +303,8 @@ class QuestionsAssistant(
         ) {
             display.update(current, question, answer)
             display.settled(current)
+            val again = if (replaced != null) " (it went on, answered again)" else ""
+            dialogLogger.logContext("Question$again: $question\nAnswer: $answer")
         } else {
             restore(current, replaced, mine)
         }
